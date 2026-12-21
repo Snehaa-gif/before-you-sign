@@ -95,12 +95,26 @@ class AppTest(unittest.TestCase):
             "wrong number": {**GOOD, "answer": "Your notice period is 45 days."},
             "fake label": {**GOOD, "answer": "Your pay is [AMOUNT_9]."},
             "no quote": {**GOOD, "quotes": []},
+            "quotes as text": {**GOOD, "quotes": ["fixed pay"]},
+            "quotes as one item": {**GOOD, "quotes": {"card": "C1"}},
+            "quotes as a number": {**GOOD, "quotes": 5},
             "odd shape": {"found": True, "answer": ["x"], "quotes": [{"card": None}], "law": "no"},
         }
         for name, reply in bad.items():
             with self.subTest(name):
                 result = self.ask(self.asha, "what is my salary?", reply)[0].json()
                 self.assertEqual((result["status"], result["answer"]), ("unsure", ""))
+
+    def test_odd_law_note_is_dropped(self):
+        for law in ({"card": ["L1"], "note": "x"}, [{"card": "L1"}], "L1"):
+            result = self.ask(self.asha, "what is my salary?", {**GOOD, "law": law})[0].json()
+            self.assertEqual((result["status"], result["law"]), ("answered", None))
+
+    def test_a_crash_is_explained_not_leaked(self):
+        with patch.object(brain, "check", side_effect=ValueError("private text")):
+            response = self.ask(self.asha, "what is my salary?", GOOD)[0]
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("private text", response.text)
 
     def test_not_in_document(self):
         reply = {"found": False, "answer": "", "quotes": [], "law": None}

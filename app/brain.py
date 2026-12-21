@@ -54,7 +54,8 @@ Return JSON:
 """
 
 
-def ask_ai(prompt: str) -> dict:
+def connect():
+    """Load the AI library and open the connection once."""
     global _client
     from google import genai
     from google.genai import types
@@ -65,12 +66,17 @@ def ask_ai(prompt: str) -> dict:
                 raise Busy("No GEMINI_API_KEY in the .env file.")
             _client = genai.Client(api_key=os.environ["GEMINI_API_KEY"],
                                    http_options=types.HttpOptions(timeout=25000))
+    return _client, types
+
+
+def ask_ai(prompt: str) -> dict:
+    client, types = connect()
     config = types.GenerateContentConfig(response_mime_type="application/json", temperature=0)
     main, backup = MODELS
     tries = [backup, backup] if resting.get(main, 0) > time.time() else [main, backup, backup]
     for number, name in enumerate(tries):
         try:
-            reply = json.loads(_client.models.generate_content(model=name, contents=prompt, config=config).text)
+            reply = json.loads(client.models.generate_content(model=name, contents=prompt, config=config).text)
             if isinstance(reply, dict):
                 used[name] += 1
                 return reply
@@ -112,7 +118,10 @@ def check(reply: dict, contract: dict, law: dict, question: str):
         return _numbers(text) <= _numbers(source) and _labels(text) <= _labels(source)
 
     quotes = []
-    for item in reply.get("quotes") or []:
+    items = reply.get("quotes")
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):  # the AI doesn't always follow the format
+            continue
         card, quote = str(item.get("card")), str(item.get("quote", "")).strip()
         if card in contract and len(quote) > 3 and _plain(quote) in _plain(contract[card]):
             quotes.append((card, quote))
@@ -123,9 +132,10 @@ def check(reply: dict, contract: dict, law: dict, question: str):
 
     note = reply.get("law") if isinstance(reply.get("law"), dict) else {}
     text = str(note.get("note") or "").strip()
-    if note.get("card") not in law or not text or not supported(text, everything):
+    card = str(note.get("card"))
+    if card not in law or not text or not supported(text, everything):
         note = None
-    return answer, quotes if answer else [], note and (note["card"], text)
+    return answer, quotes if answer else [], note and (card, text)
 
 
 def answer(owner: str, question: str, laws: list[dict]) -> dict:

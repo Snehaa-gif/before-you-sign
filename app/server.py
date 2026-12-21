@@ -5,6 +5,7 @@ import re
 import secrets
 import threading
 import time
+import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -38,6 +39,10 @@ lock = threading.Lock()
 @asynccontextmanager
 async def start(_app):
     laws[:] = cabinet.set_up()
+    try:
+        await run_in_threadpool(brain.connect)  # so the first visitor doesn't wait for it
+    except brain.Busy as error:
+        print(f"[start] {error}")
     yield
 
 
@@ -145,6 +150,10 @@ def ask(body: Question, owner: str = Depends(who)):
         return brain.answer(owner, body.question.strip(), laws)
     except brain.Busy as error:
         raise HTTPException(503, str(error)) from error
+    except Exception as error:  # say what broke and where, but never what the visitor typed
+        place = traceback.extract_tb(error.__traceback__)[-1]
+        print(f"[ask] {type(error).__name__} in {Path(place.filename).name} line {place.lineno}")
+        raise HTTPException(503, "Something went wrong with that answer. Please ask again.") from error
 
 
 @app.delete("/api/desk")
