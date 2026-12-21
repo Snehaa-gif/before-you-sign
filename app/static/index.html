@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Before You Sign</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Before You Sign</h1>
+  <nav id="tabs" aria-label="Your documents"></nav>
+  <div class="tools" id="tools" hidden>
+    <button id="xray" aria-pressed="false">What the AI sees</button>
+    <button id="more">Add another</button>
+    <button id="shred">Shred everything</button>
+  </div>
+</header>
+
+<main id="desk">
+  <section id="empty" class="paper blank" hidden>
+    <p class="big" id="headline">Drop your contract here</p>
+    <button id="choose" class="solid">Choose a PDF</button>
+    <p id="or">or borrow one</p>
+    <div class="row">
+      <button data-sample="asha">Asha's offer letter</button>
+      <button data-sample="rohan">Rohan's agreement</button>
+    </div>
+    <p class="small" id="warning">Fake documents only for now. Names, companies and amounts are hidden before Google's Gemini sees anything, but hiding can miss things.</p>
+  </section>
+  <article id="paper" class="paper" hidden></article>
+  <aside id="notes" aria-live="polite"></aside>
+</main>
+
+<form id="ask" hidden>
+  <label for="question" class="off">Ask about your document</label>
+  <input id="question" autocomplete="off" minlength="3" maxlength="400" placeholder="Can I leave before a year?">
+  <button class="solid">Ask</button>
+</form>
+<input id="file" type="file" accept="application/pdf" hidden>
+<p id="toast" role="alert"></p>
+<script src="/static/app.js"></script>
+</body>
+</html>
