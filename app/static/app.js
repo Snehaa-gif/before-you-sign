@@ -108,12 +108,28 @@ function goTo(quote) {
 }
 
 // Answers can take a while, so say what is happening instead of just waiting
-let slow;
+let ticking;
 function showWaiting() {
   const count = docs.length === 1 ? docs[0].clauses.filter((c) => /^\d/.test(c.title || "")).length : 0;
   const detail = el("p", "", "This can take up to a minute. You can keep reading the letter.");
-  $("notes").replaceChildren(el("div", "note", el("p", "a", count ? `Checking all ${count} clauses` : "Checking every clause"), detail));
-  slow = setTimeout(() => { detail.textContent = "Still working. The AI is slower than usual right now."; }, 20000);
+  const clock = el("span", "clock", "0s");
+  clock.setAttribute("aria-hidden", "true");  // or a screen reader would read out every second
+  const head = el("div", "working", el("span", "spin"), el("p", "a", count ? `Checking all ${count} clauses` : "Checking every clause"), clock);
+  $("notes").replaceChildren(el("div", "note", head, el("div", "track"), detail));
+  $("paper").classList.add("reading");
+  document.querySelector("#ask button").textContent = "Asking…";
+  const start = Date.now();
+  ticking = setInterval(() => {
+    const seconds = Math.floor((Date.now() - start) / 1000);
+    clock.textContent = `${seconds}s`;
+    if (seconds === 20) detail.textContent = "Still working. The AI is slower than usual right now.";
+  }, 1000);
+}
+
+function stopWaiting() {
+  clearInterval(ticking);
+  $("paper").classList.remove("reading");
+  document.querySelector("#ask button").textContent = "Ask";
 }
 
 // The AI puts its direct answer in the first sentence, so that one goes big
@@ -185,7 +201,7 @@ $("ask").onsubmit = async (event) => {
     showAnswer(question, await call("/api/ask", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) }));
   } catch (error) { $("notes").replaceChildren(); say(error.message); }
-  clearTimeout(slow);
+  stopWaiting();
   document.querySelector("#ask button").disabled = false;
   busy = false;
 };
