@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Ask your offer letter anything and see the exact clause each answer came from.">
 <title>Before You Sign</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/style.css">
@@ -12,32 +13,59 @@
   <h1>Before You Sign</h1>
   <nav id="tabs" aria-label="Your documents"></nav>
   <div class="tools" id="tools" hidden>
-    <button id="xray" aria-pressed="false">What the AI sees</button>
-    <button id="more">Add another</button>
-    <button id="shred">Shred everything</button>
+    <button id="more" class="quiet">Add another</button>
+    <button id="shred" class="quiet danger">Shred everything</button>
   </div>
 </header>
 
-<main id="desk">
-  <section id="empty" class="paper blank" hidden>
-    <p class="big" id="headline">Drop your contract here</p>
-    <button id="choose" class="solid">Choose a PDF</button>
-    <p id="or">or borrow one</p>
-    <div class="row">
-      <button data-sample="asha">Asha's offer letter</button>
-      <button data-sample="rohan">Rohan's agreement</button>
-    </div>
-    <p class="small" id="warning">Fake documents only for now. Names, companies and amounts are hidden before Google's Gemini sees anything, but hiding can miss things.</p>
-  </section>
-  <article id="paper" class="paper" hidden></article>
-  <aside id="notes" aria-live="polite"></aside>
+<main id="empty" class="start" hidden>
+  <div class="pitch">
+    <h2>Ask your offer letter <mark>anything.</mark></h2>
+    <p class="lead">Get a plain answer, with the exact clause it came from highlighted in the letter.</p>
+    <p class="fine" id="warning">Names, companies and amounts are hidden before Google's Gemini sees anything, but hiding can miss things. Use fake documents only for now.</p>
+  </div>
+  <div class="pick">
+    <button id="choose" class="solid">Choose a PDF, or drop one here</button>
+    <h3>Try it with a sample</h3>
+    <button class="card first" data-sample="asha">
+      <svg width="56" height="72" viewBox="0 0 56 72" aria-hidden="true"><path d="M1 1h38l16 16v54H1z" fill="#fff" stroke="#14182b" stroke-width="2"/><path d="M39 1v16h16" fill="none" stroke="#14182b" stroke-width="2"/><path d="M10 27h34M10 35h30M10 59h24" stroke="#a3aabf" stroke-width="3"/><path d="M8 47h40" stroke="#ffe34a" stroke-width="10"/><path d="M10 47h34" stroke="#14182b" stroke-width="3"/></svg>
+      <span class="about"><b>Asha's offer letter</b><span>Product Associate, Bengaluru</span></span>
+      <span class="go">Open</span>
+    </button>
+    <button class="card" data-sample="rohan">
+      <svg width="56" height="72" viewBox="0 0 56 72" aria-hidden="true"><path d="M1 1h38l16 16v54H1z" fill="#fff" stroke="#14182b" stroke-width="2"/><path d="M39 1v16h16" fill="none" stroke="#14182b" stroke-width="2"/><path d="M10 27h34M10 35h26M10 43h34M10 51h30M10 59h18" stroke="#a3aabf" stroke-width="3"/></svg>
+      <span class="about"><b>Rohan's agreement</b><span>Operations Analyst, with a training bond</span></span>
+      <span class="go">Open</span>
+    </button>
+    <p class="fine" id="made-up">Both people are made up.</p>
+  </div>
 </main>
 
-<form id="ask" hidden>
-  <label for="question" class="off">Ask about your document</label>
-  <input id="question" autocomplete="off" minlength="3" maxlength="400" placeholder="Can I leave before a year?">
-  <button class="solid">Ask</button>
-</form>
+<main id="desk" hidden>
+  <section class="letter" aria-label="Your document">
+    <div class="view">
+      <div class="switch">
+        <button id="plain" aria-pressed="true">Your letter</button>
+        <button id="xray" aria-pressed="false">What the AI sees</button>
+      </div>
+      <span id="view-note"></span>
+    </div>
+    <article id="paper" tabindex="0" aria-label="Document text"></article>
+  </section>
+  <section class="side" aria-label="Ask">
+    <form id="ask">
+      <label for="question">What do you want to know?</label>
+      <div class="row">
+        <input id="question" autocomplete="off" minlength="3" maxlength="400" placeholder="Type your question">
+        <button class="solid">Ask</button>
+      </div>
+    </form>
+    <div id="notes" aria-live="polite"></div>
+    <div id="ideas"></div>
+    <p class="fine">This explains your letter. It isn't legal advice.</p>
+  </section>
+</main>
+
 <input id="file" type="file" accept="application/pdf" hidden>
 <p id="toast" role="alert"></p>
 <script src="/static/app.js"></script>

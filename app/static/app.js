@@ -59,19 +59,21 @@ function setUp(data) {
   docs = data.documents;
   uploads = data.uploads;
   if (uploads) return;
-  $("choose").hidden = $("or").hidden = true;
-  $("headline").textContent = "Pick a contract";
-  $("warning").textContent = "Both are made up. Uploads are off here to protect people's real documents. Questions go to Google's Gemini, so don't type private details.";
+  $("choose").hidden = true;
+  $("warning").textContent = "Names, companies and amounts are hidden before anything goes to Google's Gemini. Don't type private details in your questions.";
+  $("made-up").textContent = "Both people are made up. Uploads are off in this demo, to protect real documents.";
 }
 
 function draw() {
   const doc = docs.find((d) => d.id === current) || docs.at(-1);
   current = doc ? doc.id : null;
   $("empty").hidden = !!doc;
-  $("paper").hidden = $("tools").hidden = $("ask").hidden = !doc;
-  $("desk").classList.toggle("bare", !doc);
+  $("desk").hidden = $("tools").hidden = !doc;
   $("more").hidden = !uploads && !unseen();
   $("xray").setAttribute("aria-pressed", xray);
+  $("plain").setAttribute("aria-pressed", !xray);
+  $("view-note").textContent = xray ? "Black labels replace private details."
+    : Object.keys(lit).length ? "Highlights show where the answer came from." : "";
   $("tabs").replaceChildren(...docs.map((d) => {
     const tab = el("button", "", d.name.replace(/\.pdf$/i, "").replaceAll("_", " "));
     tab.setAttribute("aria-current", d.id === current);
@@ -79,15 +81,45 @@ function draw() {
     return tab;
   }));
   if (!doc) return;
-  $("paper").classList.toggle("focus", doc.clauses.some((c) => lit[c.id]));
   $("paper").replaceChildren(...doc.clauses.map((c) => {
     const quotes = lit[c.id];
     const show = (plain, masked) => xray ? withBars(masked) : withMarks(plain, quotes || []);
     const box = el("section", quotes ? "clause lit" : "clause");
+    box.dataset.clause = c.id;
     if (c.title) box.append(el("h2", "", ...show(c.title, c.masked_title)));
     box.append(el("p", "", ...show(c.body, c.masked_body)));
     return box;
   }));
+}
+
+const IDEAS = ["Can I leave before a year?", "What is my notice period?", "Can I join a competitor later?", "Do I own my side projects?"];
+function drawIdeas(asked = "") {
+  $("ideas").replaceChildren(el("h3", "", "Good things to ask"), ...IDEAS.filter((q) => q !== asked).map((q) => {
+    const idea = el("button", "", q);
+    idea.onclick = () => { if (busy) return; $("question").value = q; $("ask").requestSubmit(); };
+    return idea;
+  }));
+}
+
+function goTo(quote) {
+  if (current !== quote.doc) { current = quote.doc; draw(); }
+  const box = [...$("paper").children].find((b) => b.dataset.clause === String(quote.clause));
+  if (box) $("paper").scrollTo({ top: box.offsetTop - 24, behavior: calm ? "auto" : "smooth" });
+}
+
+// Answers can take a while, so say what is happening instead of just waiting
+let slow;
+function showWaiting() {
+  const count = docs.length === 1 ? docs[0].clauses.filter((c) => /^\d/.test(c.title || "")).length : 0;
+  const detail = el("p", "", "This can take up to a minute. You can keep reading the letter.");
+  $("notes").replaceChildren(el("div", "note", el("p", "a", count ? `Checking all ${count} clauses` : "Checking every clause"), detail));
+  slow = setTimeout(() => { detail.textContent = "Still working. The AI is slower than usual right now."; }, 20000);
+}
+
+// The AI puts its direct answer in the first sentence, so that one goes big
+function split(answer) {
+  const found = /^(.+?(?<!\b(?:Pvt|Ltd|Rs|No|Mr|Ms|Dr))[.!?])\s+(?=[A-Z])(.+)$/s.exec(answer);
+  return found ? [found[1], found[2]] : [answer, ""];
 }
 
 function showAnswer(question, result) {
@@ -95,23 +127,33 @@ function showAnswer(question, result) {
   for (const q of result.quotes) (lit[q.clause] ||= []).push(q.text);
   if (result.quotes.length) { current = result.quotes[0].doc; xray = false; }
   draw();
-  document.querySelector(".lit")?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
 
-  const asked = el("p", "q", question);
-  const notes = [];
-  if (result.status === "answered") notes.push(el("div", "note", asked, el("p", "a", result.answer)));
-  else if (result.status === "not_found")
-    notes.push(el("div", "note none", asked, el("div", "stamp", "Not in here"), el("p", "", "Your document doesn't mention this. Ask HR in writing before you sign.")));
-  else notes.push(el("div", "note none", asked, el("p", "a", "I couldn't back up my answer with the document, so I'm not showing it. Try asking another way.")));
+  const note = el("div", "note", el("p", "q", question));
+  if (result.status === "answered") {
+    const [first, rest] = split(result.answer);
+    note.append(el("p", "a", first));
+    if (rest) note.append(el("p", "more", rest));
+    const seen = new Set();
+    const cites = result.quotes.filter((q) => !seen.has(q.clause) && seen.add(q.clause)).map((q) => {
+      const clause = docs.find((d) => d.id === q.doc)?.clauses.find((c) => c.id === q.clause);
+      const cite = el("button", "", clause?.title || "See it in the letter");
+      cite.onclick = () => goTo(q);
+      return cite;
+    });
+    note.append(el("div", "cites", ...cites));
+  } else if (result.status === "not_found")
+    note.append(el("p", "a", "Your document doesn't mention this."), el("p", "more", "Ask HR in writing before you sign."));
+  else note.append(el("p", "a", "I couldn't back this up."), el("p", "more", "My answer didn't match the document, so I'm not showing it. Try asking another way."));
   if (result.law) {
     const link = el("a", "", result.law.title);
     link.href = result.law.url; link.target = "_blank"; link.rel = "noopener noreferrer";
-    notes.push(el("div", "note slip", el("p", "", el("b", "", "What the law says")), el("p", "", result.law.note), link,
-      el("small", "", `Based on ${result.law.kind === "summary" ? "a summary of the law" : "the wording of the Act"}. Laws change and have exceptions, so this isn't legal advice.`)));
+    note.append(el("div", "law", el("h3", "", "What the law says"), el("p", "", result.law.note), link,
+      el("small", "", `Based on ${result.law.kind === "summary" ? "a summary of the law" : "the wording of the Act"}. Laws change and have exceptions.`)));
   }
-  $("notes").replaceChildren(...notes);
+  $("notes").replaceChildren(note);
+  drawIdeas(question);
+  if (result.quotes.length) goTo(result.quotes[0]);
 }
-
 async function add(url, options) {
   if (busy) return;
   busy = true;
@@ -121,9 +163,12 @@ async function add(url, options) {
     current = docs.at(-1).id;
     lit = {};
     $("notes").replaceChildren();
+    $("question").value = "";
+    drawIdeas();
     draw();
+    $("paper").scrollTop = 0;
     $("toast").textContent = "";
-    $("question").focus();
+    if (matchMedia("(min-width: 861px)").matches) $("question").focus();  // on a phone this would open the keyboard
   } catch (error) { say(error.message); }
   busy = false;
 }
@@ -134,13 +179,14 @@ $("ask").onsubmit = async (event) => {
   const question = $("question").value.trim();
   if (busy || question.length < 3) return;
   busy = true;
-  $("ask").classList.add("busy");
+  document.querySelector("#ask button").disabled = true;
+  showWaiting();
   try {
     showAnswer(question, await call("/api/ask", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) }));
-    $("question").select();
-  } catch (error) { say(error.message); }
-  $("ask").classList.remove("busy");
+  } catch (error) { $("notes").replaceChildren(); say(error.message); }
+  clearTimeout(slow);
+  document.querySelector("#ask button").disabled = false;
   busy = false;
 };
 
@@ -165,7 +211,8 @@ $("shred").onclick = async () => {
   busy = false;
 };
 
-$("xray").onclick = () => { xray = !xray; draw(); };
+$("xray").onclick = () => { xray = true; draw(); };
+$("plain").onclick = () => { xray = false; draw(); };
 $("choose").onclick = () => $("file").click();
 $("more").onclick = () => uploads ? $("file").click() : add(`/api/samples/${unseen()}`);
 $("file").onchange = (event) => { upload(event.target.files[0]); event.target.value = ""; };
@@ -174,4 +221,5 @@ addEventListener("dragover", (event) => { event.preventDefault(); $("empty").cla
 addEventListener("dragleave", () => $("empty").classList.remove("over"));
 addEventListener("drop", (event) => { event.preventDefault(); $("empty").classList.remove("over"); upload(event.dataTransfer.files[0]); });
 
+drawIdeas();
 call("/api/desk").then((data) => { setUp(data); draw(); }).catch((error) => { draw(); say(error.message); });
